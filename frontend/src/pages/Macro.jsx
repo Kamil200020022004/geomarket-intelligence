@@ -7,20 +7,28 @@ const MARKET_API_URL = (
   import.meta.env.VITE_MARKET_API_URL || "http://127.0.0.1:8000"
 ).replace(/\/$/, "")
 
+function finiteNumber(value) {
+  if (value === null || value === undefined ||
+      (typeof value !== "number" && typeof value !== "string") ||
+      String(value).trim() === "") return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
 function normalizeMacroItem(item) {
   const history = Array.isArray(item.history)
     ? item.history
-        .filter((point) => point && point.value !== null && point.value !== undefined && Number.isFinite(Number(point.value)))
+        .filter((point) => point && finiteNumber(point.value) !== null)
         .map((point) => ({
           time: point.time ?? "",
-          value: Number(point.value),
+          value: finiteNumber(point.value),
         }))
     : []
 
   return {
     ...item,
-    value: item.value === null || item.value === undefined ? null : Number(item.value),
-    change: item.change === null || item.change === undefined ? null : Number(item.change),
+    value: finiteNumber(item.value),
+    change: finiteNumber(item.change),
     history,
   }
 }
@@ -55,7 +63,10 @@ function Macro({ user, isLoggedIn, onLoginRequired }) {
           throw new Error("Nieoczekiwany format odpowiedzi API")
         }
 
-        const fetchedItems = result.map(normalizeMacroItem)
+        const fetchedItems = result
+          .filter((item) => item && typeof item === "object")
+          .map(normalizeMacroItem)
+          .filter((item) => item.value !== null)
         if (!active) return
 
         setItems(fetchedItems)
@@ -148,6 +159,7 @@ function Macro({ user, isLoggedIn, onLoginRequired }) {
   }
 
   const ChangeValue = ({ value }) => {
+    if (value === null || value === undefined) return <span className="text-slate-400">—</span>
     const isPositive = value > 0
     const isNegative = value < 0
 
@@ -228,7 +240,7 @@ function Macro({ user, isLoggedIn, onLoginRequired }) {
       )}
       {!isLoading && !fetchError && items.length === 0 && (
         <div className="mb-6 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-300">
-          Backend nie zwrócił żadnych wskaźników makroekonomicznych.
+          Brak wskaźników makroekonomicznych z dostępną wartością.
         </div>
       )}
       {favoritesError && (
